@@ -9,7 +9,9 @@
   <meta name="viewport"
         content="width=device-width, initial-scale=1.0">
 
-  <title>Bateriku | Warranty Other Brand</title>
+  <title>Bateriku | Live QR Test</title>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
   <style>
 
@@ -19,51 +21,126 @@
 
     body {
       margin: 0;
-      padding: 20px;
       font-family: Arial, sans-serif;
+      background: #F4F6F2;
+      color: #030712;
+    }
+
+    .header {
       background: #030712;
-      color: #ffffff;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 450px;
+      color: white;
+      padding: 25px 15px;
       text-align: center;
+      border-bottom: 5px solid #85C600;
     }
 
-    h1 {
+    .logo {
+      font-size: 35px;
+      font-weight: bold;
       color: #85C600;
-      font-size: 42px;
-      margin-bottom: 10px;
     }
 
-    h2 {
-      font-size: 18px;
+    .subtitle {
+      font-size: 16px;
+      font-weight: bold;
+      margin-top: 8px;
     }
 
     .zone {
       color: #85C600;
-      font-size: 13px;
-      letter-spacing: 3px;
+      font-size: 12px;
+      margin-top: 8px;
+      letter-spacing: 2px;
     }
 
-    .status {
+    .container {
+      max-width: 500px;
+      margin: 20px auto;
+      padding: 0 15px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      border-top: 4px solid #85C600;
+      box-shadow: 0 4px 15px rgba(0,0,0,.08);
+    }
+
+    h2 {
+      font-size: 20px;
+      margin-top: 0;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    input {
+      width: 100%;
+      min-height: 55px;
+      padding: 12px;
+      font-size: 16px;
+      border: 1px solid #D1D5DB;
+      border-radius: 8px;
+    }
+
+    button {
+      width: 100%;
+      min-height: 52px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .scan-button {
       background: #85C600;
       color: #030712;
-      padding: 16px;
+    }
+
+    .stop-button {
+      background: #030712;
+      color: white;
+      display: none;
+    }
+
+    #qr-reader {
+      width: 100%;
+      margin-top: 15px;
+      overflow: hidden;
       border-radius: 10px;
-      margin-top: 30px;
-      font-weight: bold;
+    }
+
+    #qr-reader video {
+      width: 100% !important;
+    }
+
+    #status {
+      margin-top: 15px;
+      padding: 14px;
+      background: #F3F4F6;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
     }
 
     .footer {
-      margin-top: 30px;
-      color: #9CA3AF;
-      font-size: 12px;
+      text-align: center;
+      color: #6B7280;
+      font-size: 11px;
+      padding: 25px;
     }
 
   </style>
@@ -72,23 +149,270 @@
 
 <body>
 
-  <div class="container">
+  <div class="header">
 
-    <h1>BATERIKU</h1>
+    <div class="logo">BATERIKU</div>
 
-    <h2>WARRANTY OTHER BRAND</h2>
+    <div class="subtitle">
+      WARRANTY OTHER BRAND
+    </div>
 
     <div class="zone">ZONE PERAK</div>
 
-    <div class="status">
-      HOSTING CONNECTION SUCCESSFUL
-    </div>
+  </div>
 
-    <div class="footer">
-      BATERIKU ZONE PERAK &copy; 2026
+  <div class="container">
+
+    <div class="card">
+
+      <h2>Live QR Camera Test</h2>
+
+      <label>MANUFACTURING CODE</label>
+
+      <input
+        type="text"
+        id="manufacturingCode"
+        placeholder="SCAN OR ENTER CODE"
+      >
+
+      <button
+        id="startButton"
+        class="scan-button"
+        onclick="startScanner()">
+
+        START LIVE QR SCANNER
+
+      </button>
+
+      <button
+        id="stopButton"
+        class="stop-button"
+        onclick="stopScanner()">
+
+        STOP CAMERA
+
+      </button>
+
+      <div id="qr-reader"></div>
+
+      <div id="status">
+        Ready to test camera.
+      </div>
+
     </div>
 
   </div>
+
+  <div class="footer">
+    BATERIKU ZONE PERAK &copy; 2026
+  </div>
+
+  <script>
+
+    let scanner = null;
+    let running = false;
+    let starting = false;
+    let stopping = false;
+    let locked = false;
+
+    const statusBox =
+      document.getElementById("status");
+
+    const startButton =
+      document.getElementById("startButton");
+
+    const stopButton =
+      document.getElementById("stopButton");
+
+
+    async function startScanner() {
+
+      if (running || starting || stopping) return;
+
+      if (typeof Html5Qrcode === "undefined") {
+
+        statusBox.textContent =
+          "ERROR: QR library failed to load.";
+
+        return;
+
+      }
+
+      if (!navigator.mediaDevices ||
+          !navigator.mediaDevices.getUserMedia) {
+
+        statusBox.textContent =
+          "ERROR: Camera API is unavailable.";
+
+        return;
+
+      }
+
+      starting = true;
+      locked = false;
+
+      startButton.disabled = true;
+
+      statusBox.style.color = "#555";
+
+      statusBox.textContent =
+        "Initializing rear camera...";
+
+      try {
+
+        scanner = new Html5Qrcode(
+
+          "qr-reader",
+
+          {
+            formatsToSupport: [
+              Html5QrcodeSupportedFormats.QR_CODE
+            ],
+            verbose: false
+          }
+
+        );
+
+        await scanner.start(
+
+          {
+            facingMode: "environment"
+          },
+
+          {
+            fps: 10,
+
+            qrbox: function(width, height) {
+
+              const size = Math.floor(
+                Math.min(width, height) * 0.75
+              );
+
+              return {
+                width: size,
+                height: size
+              };
+
+            }
+
+          },
+
+          onScanSuccess,
+
+          function() {}
+
+        );
+
+        running = true;
+
+        stopButton.style.display = "block";
+
+        statusBox.style.color = "#548000";
+
+        statusBox.textContent =
+          "CAMERA SUCCESSFUL. Ready to scan QR.";
+
+      } catch (error) {
+
+        running = false;
+
+        if (scanner) {
+
+          try {
+            scanner.clear();
+          } catch (e) {}
+
+        }
+
+        scanner = null;
+
+        startButton.disabled = false;
+
+        statusBox.style.color = "#DC2626";
+
+        statusBox.textContent =
+          "CAMERA ERROR: " +
+          (error.message || String(error));
+
+      } finally {
+
+        starting = false;
+
+      }
+
+    }
+
+
+    async function onScanSuccess(decodedText) {
+
+      if (locked || !running) return;
+
+      locked = true;
+
+      document.getElementById(
+        "manufacturingCode"
+      ).value = decodedText;
+
+      await stopScanner();
+
+      statusBox.style.color = "#548000";
+
+      statusBox.textContent =
+        "QR SCAN SUCCESSFUL: " + decodedText;
+
+    }
+
+
+    async function stopScanner() {
+
+      if (starting || stopping) return;
+
+      stopping = true;
+
+      stopButton.disabled = true;
+
+      try {
+
+        if (scanner && running) {
+
+          await scanner.stop();
+
+          running = false;
+
+        }
+
+        if (scanner) {
+          scanner.clear();
+        }
+
+        scanner = null;
+
+        startButton.disabled = false;
+
+        stopButton.style.display = "none";
+
+        statusBox.textContent =
+          "Camera stopped.";
+
+      } catch (error) {
+
+        statusBox.style.color = "#DC2626";
+
+        statusBox.textContent =
+          "STOP ERROR: " +
+          (error.message || String(error));
+
+      } finally {
+
+        stopping = false;
+
+        stopButton.disabled = false;
+
+      }
+
+    }
+
+  </script>
 
 </body>
 
